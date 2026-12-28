@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SSS উচিতপুরা শাখা</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+body{font-family:sans-serif;margin:0;background:#f4f7f5;padding-bottom:85px;color:#123}
+header{background:#fff;padding:16px;border-bottom:3px solid #f2c14e}
+header b{color:#047857;font-size:28px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+.stats div{background:#fff;border-radius:16px;padding:14px;box-shadow:0 2px 8px #0001;text-align:center}
+.stats b{font-size:24px;color:#047857}
+.days{display:flex;gap:6px;padding:8px;overflow:auto}
+button{border:0;border-radius:12px;padding:11px;cursor:pointer;font-weight:bold}
+.day{background:#fff}.day.on{background:#047857;color:#fff}
+.card{background:#fff;margin:10px;padding:14px;border-radius:18px;box-shadow:0 2px 10px #0001}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.wa{background:#25d366;color:#fff}.sms{background:#e3f2fd}.call{background:#047857;color:#fff}
+.voice{background:#f3e5f5;color:#6a1b9a}.col{background:#f2c14e}.edit{background:#eee}
+input,select,textarea{width:100%;padding:12px;margin:5px 0;border:1px solid #ddd;border-radius:12px;box-sizing:border-box}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;box-shadow:0 -2px 10px #0002;z-index:10}
+nav button{flex:1;background:#fff}.page{display:none}.page.on{display:block}
+.big{background:#047857;color:#fff;width:100%;padding:14px}
+#lock{position:fixed;inset:0;background:#047857;color:#fff;display:flex;flex-direction:column;
+align-items:center;justify-content:center;z-index:99;padding:20px}
+img.pic{width:56px;height:56px;border-radius:50%;object-fit:cover;float:left;margin-right:10px}
+.badge{float:right;padding:4px 10px;border-radius:20px;background:#ffebee;color:#c62828}
+.badge.ok{background:#e8f5e9;color:#2e7d32}.badge.mid{background:#fff8e1;color:#ef6c00}
+</style></head><body>
+
+<div id="lock"><h1 style="color:#f2c14e">SSS</h1><p>উচিতপুরা শাখা<br>পাসওয়ার্ড দিন, ১-১০ সংখ্যা</p>
+<input id="pass" type="password" inputmode="numeric" maxlength="10" placeholder="পাসওয়ার্ড" style="max-width:300px;text-align:center">
+<button onclick="unlock()" style="background:#f2c14e;width:100%;max-width:300px">ঢুকুন</button>
+<button onclick="forgot()" style="background:none;color:#f2c14e">পাসওয়ার্ড ভুলে গেছেন?</button><p id="passMsg"></p></div>
+
+<header><b>SSS</b> Society for Social Service<br>📍 উচিতপুরা শাখা</header>
+<div class="stats">
+<div>মোট সদস্য<br><b id="sTotal">0</b></div><div>মোট ঋণী<br><b id="sLoan">0</b></div>
+<div>কিস্তি দিছে<br><b id="sPaid">0</b></div><div>কিস্তি দেয় নাই<br><b id="sDue">0</b></div></div>
+
+<section id="list" class="page on"><div class="days" id="days"></div>
+<input id="search" placeholder="নাম / মোবাইল / কোড খুঁজুন" oninput="render()">
+<button onclick="deleteDay()" style="background:#c62828;color:#fff;width:calc(100% - 20px);margin:0 10px">🗑 এই বারের সব ডিলিট</button>
+<div id="members"></div></section>
+
+<section id="add" class="page"><div class="card"><h3>সদস্য যোগ</h3>
+<label>সদস্যের ছবি</label><input type="file" id="mphoto" accept="image/*" capture="environment">
+<img id="photoPrev" style="width:90px;height:90px;border-radius:50%;object-fit:cover;display:none">
+<input id="mname" placeholder="সদস্যের নাম"><input id="mhusband" placeholder="স্বামীর নাম">
+<input id="mvillage" placeholder="গ্রাম"><input id="mmobile" placeholder="মোবাইল">
+<input id="mcode" placeholder="সদস্য কোড"><input id="msomiti" placeholder="সমিতির নাম">
+<select id="mday"></select>
+<select id="mtype" onchange="calc()"><option value="25,46">সাপ্তাহিক ৪৬ কিস্তি, ২৫ গুণ</option>
+<option value="95,12">মাসিক ১২ কিস্তি, ৯৫ গুণ</option><option value="67,18">মাসিক ১৮ কিস্তি, ৬৭ গুণ</option></select>
+<input id="mloan" type="number" placeholder="ঋণের টাকা" oninput="calc()"><p>কিস্তি: <b id="minst">0</b> টাকা</p>
+<input id="mguarantor" placeholder="জামিনদার নাম ও মোবাইল"><input id="msavings" type="number" placeholder="সঞ্চয়">
+<button class="big" onclick="saveMember()">সেভ করুন</button></div></section>
+
+<section id="sheet" class="page"><div class="card"><h3>শিট আপলোড</h3>
+<p>ছবি দিলে নাম, স্বামীর নাম, মোবাইল, কোড, সমিতি, শাখা, বার অটোমেটিক বসবে</p>
+<select id="sheetDay"></select><input id="sheetSomiti" placeholder="সমিতির নাম">
+<input id="sheetBranch" placeholder="শাখার নাম">
+<input type="file" id="sheetPhoto" accept="image/*">
+<button class="big" onclick="readSheet()">ছবি পড়ুন</button><p id="sheetMsg"></p>
+<div id="preview"></div><button class="big" onclick="saveSheet()">সব সংরক্ষণ করুন</button></div></section>
+
+<section id="promise" class="page"><div class="card"><h3>কে কবে দিবে</h3><div id="promiseList"></div></div></section>
+
+<section id="more" class="page"><div class="card"><h3>রিপোর্ট, ব্যাকআপ, নোট</h3><p id="rep"></p>
+<button class="wa" onclick="shareReport()">WhatsApp এ রিপোর্ট</button>
+<button onclick="backup()">ব্যাকআপ ডাউনলোড</button>
+<label>ফাইল থেকে রিস্টোর</label><input type="file" id="restoreFile" accept=".json">
+<button onclick="restore()">রিস্টোর করুন</button>
+<button onclick="changePass()">পাসওয়ার্ড বদলান</button>
+<button onclick="lockNow()" style="color:red">লগ আউট</button></div>
+<div id="closedList"></div></section>
+
+<nav><button onclick="show('list')">তালিকা</button><button onclick="show('add')">যোগ</button>
+<button onclick="show('sheet')">শিট</button><button onclick="show('promise')">কে কবে দিবে</button>
+<button onclick="show('more')">আরো</button></nav>
+
+<script>
+const $=id=>document.getElementById(id);
+let DAYS=['রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার'],cur=DAYS[0],previewData=[],photoData='';
+let M=JSON.parse(localStorage.sss||'[]');const save=()=>localStorage.sss=JSON.stringify(M);
+const validPass=p=>/^[0-9]{1,10}$/.test(p);
+if(localStorage.sssLogged=='1')$('lock').style.display='none';
+DAYS.forEach(d=>{$('days').innerHTML+=`<button class="day" onclick="cur='${d}';render()">${d}</button>`;
+$('mday').innerHTML+=`<option>${d}</option>`;$('sheetDay').innerHTML+=`<option>${d}</option>`});
+$('mphoto').onchange=e=>{let r=new FileReader();r.onload=()=>{photoData=r.result;
+$('photoPrev').src=photoData;$('photoPrev').style.display='block'};r.readAsDataURL(e.target.files[0])};
+
+function unlock(){let p=$('pass').value;
+if(!validPass(p))return $('passMsg').textContent='১ থেকে ১০ সংখ্যার পাসওয়ার্ড দিন';
+if(!localStorage.sssPass){let a=prompt('গোপন প্রশ্ন: আপনার প্রিয় গ্রামের নাম কি?');
+if(!a)return alert('উত্তর না দিলে পাসওয়ার্ড সেট হবে না');
+localStorage.sssPass=p;localStorage.sssAns=a.trim();localStorage.sssLogged='1';$('lock').style.display='none';return}
+if(p===localStorage.sssPass){localStorage.sssLogged='1';$('lock').style.display='none'}
+else $('passMsg').textContent='ভুল পাসওয়ার্ড'}
+function forgot(){let a=prompt('গোপন প্রশ্ন: আপনার প্রিয় গ্রামের নাম কি?');
+if(!a||a.trim()!==localStorage.sssAns)return alert('উত্তর ভুল');
+let n=prompt('নতুন পাসওয়ার্ড, ১-১০ সংখ্যা');if(validPass(n)){localStorage.sssPass=n;alert('হইছে')}}
+function changePass(){if(prompt('পুরানো পাসওয়ার্ড')!==localStorage.sssPass)return alert('ভুল');
+let n=prompt('নতুন পাসওয়ার্ড, ১-১০ সংখ্যা');if(validPass(n)){localStorage.sssPass=n;alert('বদল হইছে')}}
+function lockNow(){localStorage.removeItem('sssLogged');$('pass').value='';$('lock').style.display='flex'}
+function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));$(id).classList.add('on');render()}
+function calc(){$('minst').textContent=$('mloan').value/1000*$('mtype').value.split(',')[0]||0}
+function saveMember(){let g=id=>$(id).value.trim();
+if(!g('mname'))return alert('নাম লিখুন');if(!g('mmobile'))return alert('মোবাইল লিখুন');
+let[r,n]=g('mtype').split(',').map(Number);
+M.push({name:g('mname'),husband:g('mhusband'),village:g('mvillage'),mobile:g('mmobile'),code:g('mcode'),
+somiti:g('msomiti'),day:g('mday'),loan:+g('mloan'),inst:g('mloan')/1000*r,total:n,gone:0,
+status:'due',closed:false,photo:photoData,note:'',promise:''});
+save();cur=g('mday');photoData='';alert('সেভ হইছে');show('list')}
+
+function msg(m){return m.status=='paid'
+?`আসসালামু আলাইকুম ${m.name} আপা, এসএসএস উচিতপুরা শাখা থেকে ধন্যবাদ, আপনার ${m.inst} টাকার কিস্তি পরিশোধ হয়েছে।`
+:`আসসালামু আলাইকুম ${m.name} আপা, আমি এসএসএস উচিতপুরা শাখা থেকে বলছি। আপনার ${m.inst} টাকার কিস্তি বাকি আছে, অনুগ্রহ করে আজই পরিশোধ করুন। ধন্যবাদ।`}
+function voice(i){let u=new SpeechSynthesisUtterance(msg(M[i]));u.lang='bn-BD';speechSynthesis.speak(u)}
+function collection(i){let a=prompt(M[i].name+' কত টাকা দিলো? কিস্তি '+M[i].inst+' টাকা',M[i].inst);
+if(a===null)return;a=+a;M[i].paidAmt=a;
+M[i].status=a>=M[i].inst?'paid':'partial';if(M[i].status=='paid')M[i].gone++;
+save();render();alert('কালেকশন সেভ হইছে')}
+function editMember(i){let m=M[i];
+m.name=prompt('নাম',m.name)||m.name;m.husband=prompt('স্বামীর নাম',m.husband)||m.husband;
+m.mobile=prompt('মোবাইল',m.mobile)||m.mobile;m.code=prompt('কোড',m.code)||m.code;
+let loan=prompt('ঋণের টাকা',m.loan||'');if(loan){m.loan=+loan;m.inst=m.loan/1000*25}
+m.promise=prompt('কে কবে দিবে, তারিখ',m.promise||'')||'';
+m.note=prompt('নোট, যেমন অসুস্থ, বাসায় নাই',m.note||'')||'';
+save();render();alert('এডিট সেভ হইছে')}
+function closeMember(i){let r=prompt('কারণ: ঋণ শোধ শেষ / সদস্য বাদ / চলে গেছে / মারা গেছে / অন্যান্য');
+if(r){M[i].closed=true;M[i].reason=r;M[i].closedDate=new Date().toLocaleDateString('bn-BD');save();render()}}
+function deleteDay(){let c=M.filter(m=>!m.closed&&m.day==cur).length;
+if(!c)return alert(cur+' এ কেউ নাই');
+if(!confirm(cur+' এর '+c+' জন ডিলিট হবে?'))return;
+if(prompt('পাসওয়ার্ড দিন')!==localStorage.sssPass)return alert('ভুল পাসওয়ার্ড');
+M=M.filter(m=>m.closed||m.day!=cur);save();render()}
+
+function render(){document.querySelectorAll('.day').forEach((b,i)=>b.classList.toggle('on',DAYS[i]==cur));
+let all=M.filter(m=>!m.closed&&m.day==cur);
+$('sTotal').textContent=all.length;$('sLoan').textContent=all.filter(m=>m.loan>0).length;
+$('sPaid').textContent=all.filter(m=>m.status=='paid').length;
+$('sDue').textContent=all.filter(m=>m.status!='paid').length;
+let q=$('search').value;
+let list=all.map(m=>({...m,i:M.indexOf(m)}))
+.filter(m=>m.name.includes(q)||m.mobile.includes(q)||(m.code||'').includes(q))
+.sort((a,b)=>(a.status=='paid')-(b.status=='paid'));
+$('members').innerHTML=list.length?list.map(m=>`<div class="card">
+<span class="badge ${m.status=='paid'?'ok':m.status=='partial'?'mid':''}">
+${m.status=='paid'?'পেইড':m.status=='partial'?'আংশিক':'বাকি'}</span>
+${m.photo?`<img class="pic" src="${m.photo}">`:''}<b>${m.name}</b><br>
+স্বামী: ${m.husband}<br>📱 ${m.mobile}<br>কোড: ${m.code}<br>
+সমিতি: ${m.somiti} | শাখা: ${m.branch||'Uchitpura'}<br>
+কিস্তি: ${m.inst||0} টাকা | ${m.gone}/${m.total}
+${m.promise?`<br>📅 দিবে: ${m.promise}`:''}${m.note?`<br>📝 নোট: ${m.note}`:''}
+<div class="row">
+<button class="wa" onclick="open('https://wa.me/88${m.mobile}?text='+encodeURIComponent(msg(M[${m.i}])))">WhatsApp</button>
+<button class="sms" onclick="location='sms:${m.mobile}?body='+encodeURIComponent(msg(M[${m.i}]))">SMS</button>
+<button class="call" onclick="location='tel:${m.mobile}'">Call</button>
+<button class="voice" onclick="voice(${m.i})">🎤 Voice Call</button>
+<button class="col" onclick="collection(${m.i})">Collection</button>
+<button class="edit" onclick="editMember(${m.i})">Edit</button></div>
+<button onclick="closeMember(${m.i})" style="color:red;background:none">সদস্য ক্লোজ</button></div>`).join('')
+:`<div class="card">${cur} এ কেউ নাই। যোগ অথবা শিট আপলোড দাও।</div>`;
+$('promiseList').innerHTML=M.filter(m=>!m.closed&&m.promise)
+.map(m=>`<div class="card"><b>${m.name}</b> | ${m.inst} টাকা<br>📅 ${m.promise} | ${m.mobile}</div>`).join('')
+||'কারো প্রমিস তারিখ নাই, Edit বাটনে তারিখ বসাও';
+$('closedList').innerHTML=M.map((m,i)=>m.closed?`<div class="card"><b>${m.name}</b><br>${m.reason} | ${m.closedDate}
+<br><button onclick="M[${i}].closed=false;save();render()">আবার চালু</button></div>`:'').join('');
+$('rep').textContent=`${cur}: মোট ${all.length}, ঋণী ${$('sLoan').textContent}, দিছে ${$('sPaid').textContent}, দেয় নাই ${$('sDue').textContent}`}
+
+async function readSheet(){if(!$('sheetPhoto').files[0])return alert('আগে ছবি বাছাই করো');
+$('sheetMsg').textContent='ছবি পড়তেছে...';
+try{let r=await Tesseract.recognize($('sheetPhoto').files[0],'eng',{tessedit_pageseg_mode:'6'});
+let text=r.data.text;
+let dayMap={Sunday:'রবিবার',Monday:'সোমবার',Tuesday:'মঙ্গলবার',Wednesday:'বুধবার',Thursday:'বৃহস্পতিবার',Wednes:'বুধবার'};
+let fd=Object.keys(dayMap).find(d=>new RegExp(d,'i').test(text));if(fd)$('sheetDay').value=dayMap[fd];
+let samity=(text.match(/Sami\w+\s*Name\s*[:\-]?\s*(.+?)\s*\(/i)||[])[1]||'';
+let branch=(text.match(/Branch\s*Name\s*[:\-]?\s*(.+?)\s*\(/i)||[])[1]||'';
+if(samity)$('sheetSomiti').value=samity.trim();if(branch)$('sheetBranch').value=branch.trim();
+previewData=[];text.split('\n').forEach(line=>{
+let mob=(line.replace(/[\s\-]/g,'').match(/01[3-9]\d{8}/)||[])[0];if(!mob)return;
+let code=(line.match(/[A-Z]{3}\W?M\W?\d+\W?\d+\W?\d+/i)||[])[0]||'';
+let clean=line.replace(code,'').replace(/01[3-9][\d\s\-]{8,}/,'').replace(/^\s*\d+\s+/,'').trim();
+let names=clean.replace(/\(S\)|\(F\)/gi,'|').split('|')
+.map(x=>x.replace(/[^A-Za-z .]/g,'').trim()).filter(Boolean);if(!names.length)return;
+previewData.push({code:code.toUpperCase().replace(/\W/g,'-'),name:names[0]||'',husband:names[1]||'',mobile:mob})});
+$('preview').innerHTML=previewData.map((p,i)=>`<div class="card">
+<input value="${p.code}" onchange="previewData[${i}].code=this.value">
+<input value="${p.name}" onchange="previewData[${i}].name=this.value">
+<input value="${p.husband}" onchange="previewData[${i}].husband=this.value">
+<input value="${p.mobile}" onchange="previewData[${i}].mobile=this.value"></div>`).join('')+
+`<div class="card"><b>ছবি থেকে যা পড়ছে:</b><textarea rows="8">${text}</textarea></div>`;
+$('sheetMsg').textContent=previewData.length+' জন পাওয়া গেছে, '+$('sheetDay').value+', '+$('sheetSomiti').value;
+}catch(e){$('sheetMsg').textContent='পড়া যায় নাই, নেট চালু কইরা সোজা ছবি দাও'}}
+function saveSheet(){if(!previewData.length)return alert('আগে ছবি পড়ো');
+previewData.forEach(p=>M.push({...p,somiti:$('sheetSomiti').value,branch:$('sheetBranch').value,
+day:$('sheetDay').value,inst:0,total:46,gone:0,status:'due',closed:false,note:'',promise:''}));
+save();cur=$('sheetDay').value;alert('সব সেভ হইছে');show('list')}
+function shareReport(){open('https://wa.me/?text='+encodeURIComponent('এসএসএস উচিতপুরা শাখা\n'+$('rep').textContent))}
+function backup(){let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([JSON.stringify(M)]));a.download='sss-backup.json';a.click();
+alert('ব্যাকআপ ডাউনলোড হইছে')}
+function restore(){let f=$('restoreFile').files[0];if(!f)return alert('ব্যাকআপ ফাইল বাছাই করো');
+let r=new FileReader();r.onload=()=>{M=JSON.parse(r.result);save();render();alert('রিস্টোর হইছে')};r.readAsText(f)}
+render();
+</script></body></html>
