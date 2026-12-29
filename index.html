@@ -19,9 +19,8 @@ button{border:0;border-radius:12px;padding:11px;cursor:pointer;font-weight:bold}
 input,select,textarea{width:100%;padding:12px;margin:5px 0;border:1px solid #ddd;border-radius:12px;box-sizing:border-box}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;box-shadow:0 -2px 10px #0002;z-index:10}
 nav button{flex:1;background:#fff}.page{display:none}.page.on{display:block}
-.big{background:#047857;color:#fff;width:100%;padding:14px}
-#lock{position:fixed;inset:0;background:#047857;color:#fff;display:flex;flex-direction:column;
-align-items:center;justify-content:center;z-index:99;padding:20px}
+.big{background:#047857;color:#fff;width:100%;padding:14px;margin:5px 0}
+#lock{position:fixed;inset:0;background:#047857;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99;padding:20px;text-align:center}
 img.pic{width:56px;height:56px;border-radius:50%;object-fit:cover;float:left;margin-right:10px}
 .badge{float:right;padding:4px 10px;border-radius:20px;background:#ffebee;color:#c62828}
 .badge.ok{background:#e8f5e9;color:#2e7d32}.badge.mid{background:#fff8e1;color:#ef6c00}
@@ -46,7 +45,7 @@ img.pic{width:56px;height:56px;border-radius:50%;object-fit:cover;float:left;mar
 <label>সদস্যের ছবি</label><input type="file" id="mphoto" accept="image/*" capture="environment">
 <img id="photoPrev" style="width:90px;height:90px;border-radius:50%;object-fit:cover;display:none">
 <input id="mname" placeholder="সদস্যের নাম"><input id="mhusband" placeholder="স্বামীর নাম">
-<input id="mvillage" placeholder="গ্রাম"><input id="mmobile" placeholder="মোবাইল">
+<input id="mvillage" placeholder="গ্রাম"><input id="mmobile" placeholder="মোবাইল, যেমন 01712345678">
 <input id="mcode" placeholder="সদস্য কোড"><input id="msomiti" placeholder="সমিতির নাম">
 <select id="mday"></select>
 <select id="mtype" onchange="calc()"><option value="25,46">সাপ্তাহিক ৪৬ কিস্তি, ২৫ গুণ</option>
@@ -61,6 +60,8 @@ img.pic{width:56px;height:56px;border-radius:50%;object-fit:cover;float:left;mar
 <input id="sheetBranch" placeholder="শাখার নাম">
 <input type="file" id="sheetPhoto" accept="image/*">
 <button class="big" onclick="readSheet()">ছবি পড়ুন</button><p id="sheetMsg"></p>
+<textarea id="ocrText" rows="10" placeholder="ছবি পড়ার লেখা এখানে আসবে, ভুল থাকলে ঠিক করুন"></textarea>
+<button class="big" onclick="parseText()">লেখা থেকে তালিকা বানান</button>
 <div id="preview"></div><button class="big" onclick="saveSheet()">সব সংরক্ষণ করুন</button></div></section>
 
 <section id="promise" class="page"><div class="card"><h3>কে কবে দিবে</h3><div id="promiseList"></div></div></section>
@@ -88,6 +89,7 @@ DAYS.forEach(d=>{$('days').innerHTML+=`<button class="day" onclick="cur='${d}';r
 $('mday').innerHTML+=`<option>${d}</option>`;$('sheetDay').innerHTML+=`<option>${d}</option>`});
 $('mphoto').onchange=e=>{let r=new FileReader();r.onload=()=>{photoData=r.result;
 $('photoPrev').src=photoData;$('photoPrev').style.display='block'};r.readAsDataURL(e.target.files[0])};
+if('speechSynthesis' in window)speechSynthesis.getVoices();
 
 function unlock(){let p=$('pass').value;
 if(!validPass(p))return $('passMsg').textContent='১ থেকে ১০ সংখ্যার পাসওয়ার্ড দিন';
@@ -112,10 +114,27 @@ somiti:g('msomiti'),day:g('mday'),loan:+g('mloan'),inst:g('mloan')/1000*r,total:
 status:'due',closed:false,photo:photoData,note:'',promise:''});
 save();cur=g('mday');photoData='';alert('সেভ হইছে');show('list')}
 
+function normMobile(n){n=String(n||'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g,'');
+if(n.startsWith('880'))return n;if(n.startsWith('0'))return '88'+n;
+if(n.startsWith('1'))return '880'+n;return n}
 function msg(m){return m.status=='paid'
 ?`আসসালামু আলাইকুম ${m.name} আপা, এসএসএস উচিতপুরা শাখা থেকে ধন্যবাদ, আপনার ${m.inst} টাকার কিস্তি পরিশোধ হয়েছে।`
 :`আসসালামু আলাইকুম ${m.name} আপা, আমি এসএসএস উচিতপুরা শাখা থেকে বলছি। আপনার ${m.inst} টাকার কিস্তি বাকি আছে, অনুগ্রহ করে আজই পরিশোধ করুন। ধন্যবাদ।`}
-function voice(i){let u=new SpeechSynthesisUtterance(msg(M[i]));u.lang='bn-BD';speechSynthesis.speak(u)}
+function wa(i){let n=normMobile(M[i].mobile);
+if(n.length<13)return alert('মোবাইল নম্বর ঠিক নাই: '+M[i].mobile);
+location.href='https://wa.me/'+n+'?text='+encodeURIComponent(msg(M[i]))}
+function sms(i){location.href='sms:'+normMobile(M[i].mobile).replace(/^88/,'')+'?body='+encodeURIComponent(msg(M[i]))}
+function call(i){location.href='tel:'+normMobile(M[i].mobile).replace(/^88/,'')}
+function voice(i){if(!('speechSynthesis' in window))return alert('এই মোবাইলে ভয়েস নাই');
+speechSynthesis.cancel();
+let u=new SpeechSynthesisUtterance(msg(M[i]));
+let v=speechSynthesis.getVoices();
+let pick=v.find(x=>x.lang.startsWith('bn'))||v.find(x=>x.lang.startsWith('hi'))||v[0];
+if(pick){u.voice=pick;u.lang=pick.lang}else u.lang='bn-BD';
+u.rate=0.9;u.volume=1;
+u.onerror=()=>alert('ভয়েস চললো না, মোবাইলের সেটিংসে Text to speech চালু করো');
+speechSynthesis.speak(u);speechSynthesis.resume()}
+
 function collection(i){let a=prompt(M[i].name+' কত টাকা দিলো? কিস্তি '+M[i].inst+' টাকা',M[i].inst);
 if(a===null)return;a=+a;M[i].paidAmt=a;
 M[i].status=a>=M[i].inst?'paid':'partial';if(M[i].status=='paid')M[i].gone++;
@@ -153,9 +172,9 @@ ${m.photo?`<img class="pic" src="${m.photo}">`:''}<b>${m.name}</b><br>
 কিস্তি: ${m.inst||0} টাকা | ${m.gone}/${m.total}
 ${m.promise?`<br>📅 দিবে: ${m.promise}`:''}${m.note?`<br>📝 নোট: ${m.note}`:''}
 <div class="row">
-<button class="wa" onclick="open('https://wa.me/88${m.mobile}?text='+encodeURIComponent(msg(M[${m.i}])))">WhatsApp</button>
-<button class="sms" onclick="location='sms:${m.mobile}?body='+encodeURIComponent(msg(M[${m.i}]))">SMS</button>
-<button class="call" onclick="location='tel:${m.mobile}'">Call</button>
+<button class="wa" onclick="wa(${m.i})">WhatsApp</button>
+<button class="sms" onclick="sms(${m.i})">SMS</button>
+<button class="call" onclick="call(${m.i})">Call</button>
 <button class="voice" onclick="voice(${m.i})">🎤 Voice Call</button>
 <button class="col" onclick="collection(${m.i})">Collection</button>
 <button class="edit" onclick="editMember(${m.i})">Edit</button></div>
@@ -169,34 +188,49 @@ $('closedList').innerHTML=M.map((m,i)=>m.closed?`<div class="card"><b>${m.name}<
 $('rep').textContent=`${cur}: মোট ${all.length}, ঋণী ${$('sLoan').textContent}, দিছে ${$('sPaid').textContent}, দেয় নাই ${$('sDue').textContent}`}
 
 async function readSheet(){if(!$('sheetPhoto').files[0])return alert('আগে ছবি বাছাই করো');
-$('sheetMsg').textContent='ছবি পড়তেছে...';
-try{let r=await Tesseract.recognize($('sheetPhoto').files[0],'eng',{tessedit_pageseg_mode:'6'});
-let text=r.data.text;
-let dayMap={Sunday:'রবিবার',Monday:'সোমবার',Tuesday:'মঙ্গলবার',Wednesday:'বুধবার',Thursday:'বৃহস্পতিবার',Wednes:'বুধবার'};
+$('sheetMsg').textContent='ছবি পড়তেছে, একটু অপেক্ষা করো...';
+try{let img=new Image();img.src=URL.createObjectURL($('sheetPhoto').files[0]);await img.decode();
+let c=document.createElement('canvas');let scale=Math.max(1,2000/img.width);
+c.width=img.width*scale;c.height=img.height*scale;
+let x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+let d=x.getImageData(0,0,c.width,c.height);
+for(let i=0;i<d.data.length;i+=4){let g=(d.data[i]+d.data[i+1]+d.data[i+2])/3;g=g>160?255:0;
+d.data[i]=d.data[i+1]=d.data[i+2]=g}
+x.putImageData(d,0,0);
+let r=await Tesseract.recognize(c,'eng');
+$('ocrText').value=r.data.text;parseText();
+}catch(e){$('sheetMsg').textContent='পড়া যায় নাই, নেট চালু কইরা সোজা পরিষ্কার ছবি দাও'}}
+function cleanMobile(s){s=s.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/\D/g,'');
+let m=s.match(/01[3-9]\d{8}/);return m?m[0]:''}
+function parseText(){let text=$('ocrText').value;
+let dayMap={Sunday:'রবিবার',Monday:'সোমবার',Tuesday:'মঙ্গলবার',Wednesday:'বুধবার',Thursday:'বৃহস্পতিবার',Wednes:'বুধবার',Thurs:'বৃহস্পতিবার'};
 let fd=Object.keys(dayMap).find(d=>new RegExp(d,'i').test(text));if(fd)$('sheetDay').value=dayMap[fd];
 let samity=(text.match(/Sami\w+\s*Name\s*[:\-]?\s*(.+?)\s*\(/i)||[])[1]||'';
 let branch=(text.match(/Branch\s*Name\s*[:\-]?\s*(.+?)\s*\(/i)||[])[1]||'';
 if(samity)$('sheetSomiti').value=samity.trim();if(branch)$('sheetBranch').value=branch.trim();
-previewData=[];text.split('\n').forEach(line=>{
-let mob=(line.replace(/[\s\-]/g,'').match(/01[3-9]\d{8}/)||[])[0];if(!mob)return;
-let code=(line.match(/[A-Z]{3}\W?M\W?\d+\W?\d+\W?\d+/i)||[])[0]||'';
-let clean=line.replace(code,'').replace(/01[3-9][\d\s\-]{8,}/,'').replace(/^\s*\d+\s+/,'').trim();
-let names=clean.replace(/\(S\)|\(F\)/gi,'|').split('|')
-.map(x=>x.replace(/[^A-Za-z .]/g,'').trim()).filter(Boolean);if(!names.length)return;
-previewData.push({code:code.toUpperCase().replace(/\W/g,'-'),name:names[0]||'',husband:names[1]||'',mobile:mob})});
+previewData=[];
+text.split('\n').forEach(line=>{let mobile=cleanMobile(line);if(!mobile)return;
+let code=(line.match(/[A-Z]{2,4}[\s\-]*M[\s\-]*\d+[\s\-]*\d+[\s\-]*\d+/i)||[])[0]||'';
+code=code.toUpperCase().replace(/\s+/g,'-');
+let clean=line.replace(/[A-Z]{2,4}[\s\-]*M[\s\-]*\d+[\s\-]*\d+[\s\-]*\d+/ig,' ')
+.replace(/01[3-9][\d\s\-]{8,}/g,' ').replace(/^\s*\d+\s+/,' ').trim();
+let names=clean.split(/\(S\)|\(F\)|\/|\|/i)
+.map(v=>v.replace(/[^A-Za-z .]/g,' ').replace(/\s+/g,' ').trim()).filter(v=>v.length>2);
+if(!names.length)return;
+previewData.push({code:code,name:names[0]||'',husband:names[1]||'',mobile:mobile})});
 $('preview').innerHTML=previewData.map((p,i)=>`<div class="card">
-<input value="${p.code}" onchange="previewData[${i}].code=this.value">
-<input value="${p.name}" onchange="previewData[${i}].name=this.value">
-<input value="${p.husband}" onchange="previewData[${i}].husband=this.value">
-<input value="${p.mobile}" onchange="previewData[${i}].mobile=this.value"></div>`).join('')+
-`<div class="card"><b>ছবি থেকে যা পড়ছে:</b><textarea rows="8">${text}</textarea></div>`;
-$('sheetMsg').textContent=previewData.length+' জন পাওয়া গেছে, '+$('sheetDay').value+', '+$('sheetSomiti').value;
-}catch(e){$('sheetMsg').textContent='পড়া যায় নাই, নেট চালু কইরা সোজা ছবি দাও'}}
+<input value="${p.code}" placeholder="কোড" onchange="previewData[${i}].code=this.value">
+<input value="${p.name}" placeholder="নাম" onchange="previewData[${i}].name=this.value">
+<input value="${p.husband}" placeholder="স্বামীর নাম" onchange="previewData[${i}].husband=this.value">
+<input value="${p.mobile}" placeholder="মোবাইল" onchange="previewData[${i}].mobile=this.value"></div>`).join('');
+$('sheetMsg').textContent=previewData.length
+?previewData.length+' জন পাওয়া গেছে, '+$('sheetDay').value+', '+$('sheetSomiti').value
+:'কাউকে পাওয়া যায় নাই। লেখার বক্সে ঠিক কইরা আবার লেখা থেকে তালিকা বানান চাপো'}
 function saveSheet(){if(!previewData.length)return alert('আগে ছবি পড়ো');
 previewData.forEach(p=>M.push({...p,somiti:$('sheetSomiti').value,branch:$('sheetBranch').value,
 day:$('sheetDay').value,inst:0,total:46,gone:0,status:'due',closed:false,note:'',promise:''}));
 save();cur=$('sheetDay').value;alert('সব সেভ হইছে');show('list')}
-function shareReport(){open('https://wa.me/?text='+encodeURIComponent('এসএসএস উচিতপুরা শাখা\n'+$('rep').textContent))}
+function shareReport(){location.href='https://wa.me/?text='+encodeURIComponent('এসএসএস উচিতপুরা শাখা\n'+$('rep').textContent)}
 function backup(){let a=document.createElement('a');
 a.href=URL.createObjectURL(new Blob([JSON.stringify(M)]));a.download='sss-backup.json';a.click();
 alert('ব্যাকআপ ডাউনলোড হইছে')}
